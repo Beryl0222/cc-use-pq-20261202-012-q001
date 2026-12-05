@@ -6,7 +6,7 @@ import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
   type AuditEntry, type CaptionDocument, type State, type DraftRevision,
-  fail,
+  type VariantCase, type VariantRevision, fail,
 } from './model.js';
 import { digest } from './signature.js';
 
@@ -36,7 +36,7 @@ export interface Mutation<T> {
 
 function empty(): Journal {
   return {
-    state: { schemaVersion: 1, sequence: 0, documents: [] },
+    state: { schemaVersion: 1, sequence: 0, documents: [], variantCases: [] },
     events: [],
   };
 }
@@ -105,9 +105,58 @@ function assertDocument(doc: CaptionDocument): void {
   }
 }
 
+function assertVariantRevision(revision: VariantRevision): void {
+  if (!revision || !isInteger(revision.version) || revision.version === 0 ||
+      !revision.input || typeof revision.input.productId !== 'string' ||
+      !revision.report || typeof revision.report.fingerprint !== 'string' ||
+      !Array.isArray(revision.report.findings) || !Array.isArray(revision.report.variants) ||
+      !Array.isArray(revision.decisions)) {
+    fail('CORRUPT_STATE', '保存的变体校对版本结构无效');
+  }
+  const findings = new Set(revision.report.findings.map(finding => finding.id));
+  const decisions = new Set<string>();
+  for (const decision of revision.decisions) {
+    if (!findings.has(decision.findingId) || decisions.has(decision.findingId)) {
+      fail('CORRUPT_STATE', '变体复核记录未对应唯一问题');
+    }
+    decisions.add(decision.findingId);
+  }
+}
+
+function assertVariantCase(caseRecord: VariantCase): void {
+  if (!caseRecord || typeof caseRecord.id !== 'string' ||
+      typeof caseRecord.productId !== 'string' ||
+      !Array.isArray(caseRecord.history) || !Array.isArray(caseRecord.publications) ||
+      !['editing', 'review', 'published'].includes(caseRecord.status)) {
+    fail('CORRUPT_STATE', '变体校对记录结构无效');
+  }
+  const versions = [...caseRecord.history, caseRecord.revision];
+  for (const [i, version] of versions.entries()) {
+    assertVariantRevision(version);
+    if (version.version !== i + 1) {
+      fail('CORRUPT_STATE', '变体版本不连续');
+    }
+  }
+  let previous = 0;
+  for (const publication of caseRecord.publications) {
+    const version = versions[publication.version - 1];
+    if (!version || publication.version <= previous || publication.caseId !== caseRecord.id ||
+        publication.productId !== caseRecord.productId ||
+        publication.reportFingerprint !== version.report.fingerprint) {
+      fail('CORRUPT_STATE', '已发布变体记录与历史版本不一致');
+    }
+    previous = publication.version;
+  }
+  if (caseRecord.status === 'published' && previous !== caseRecord.revision.version) {
+    fail('CORRUPT_STATE', '变体当前已发布状态缺少对应发布记录');
+  }
+}
+
 function validate(journal: Journal): void {
   if (!journal || !journal.state || journal.state.schemaVersion !== 1 ||
-      !Array.isArray(journal.state.documents) || !Array.isArray(journal.events) ||
+      !Array.isArray(journal.state.documents) ||
+      !Array.isArray(journal.state.variantCases) ||
+      !Array.isArray(journal.events) ||
       !isInteger(journal.state.sequence) || journal.state.sequence !== journal.events.length) {
     fail('CORRUPT_STATE', '持久化版本、序号或记录清单无效');
   }
@@ -119,10 +168,17 @@ function validate(journal: Journal): void {
     }
     ids.add(doc.id);
   }
+  for (const caseRecord of journal.state.variantCases) {
+    assertVariantCase(caseRecord);
+    if (ids.has(caseRecord.id)) {
+      fail('CORRUPT_STATE', '出现重复办理编号（文案与变体共用审计编号空间）');
+    }
+    ids.add(caseRecord.id);
+  }
   for (let i = 0; i < journal.events.length; i++) {
     const event = journal.events[i];
     if (event.sequence !== i + 1 || !ids.has(event.documentId) || !isInteger(event.version)) {
-      fail('CORRUPT_STATE', '审计流水不连续或引用未知文案');
+      fail('CORRUPT_STATE', '审计流水不连续或引用未知记录');
     }
   }
 }
@@ -160,6 +216,10 @@ export class Store {
     if (!value || typeof value.checksum !== 'string' || !value.payload ||
         digest(value.payload) !== value.checksum) {
       fail('CORRUPT_STATE', '状态摘要校验失败，避免继续覆盖');
+    }
+    // 旧版本状态没有变体记录集合：按空集合兼容读取，旧的单规格发布记录不受影响。
+    if (value.payload.state && !Array.isArray(value.payload.state.variantCases)) {
+      value.payload.state.variantCases = [];
     }
     validate(value.payload);
     return value.payload;

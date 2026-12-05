@@ -16,6 +16,10 @@
           "text": "纯棉"
         },
         {
+          "language": "zh",
+          "text": "全棉"
+        },
+        {
           "language": "en",
           "text": "cotton"
         },
@@ -273,6 +277,150 @@
         }
       ],
       "incompatible": []
+    },
+    {
+      "id": "shaft-ankle",
+      "label": "短筒",
+      "category": "property",
+      "dimension": "shaft",
+      "required": false,
+      "phrases": [
+        {
+          "language": "zh",
+          "text": "短筒"
+        },
+        {
+          "language": "en",
+          "text": "ankle"
+        },
+        {
+          "language": "en",
+          "text": "ankle-length"
+        },
+        {
+          "language": "es",
+          "text": "tobillo"
+        },
+        {
+          "language": "es",
+          "text": "tobillero"
+        },
+        {
+          "language": "es",
+          "text": "caña baja"
+        }
+      ],
+      "incompatible": [
+        "shaft-crew"
+      ]
+    },
+    {
+      "id": "shaft-crew",
+      "label": "中筒",
+      "category": "property",
+      "dimension": "shaft",
+      "required": false,
+      "phrases": [
+        {
+          "language": "zh",
+          "text": "中筒"
+        },
+        {
+          "language": "en",
+          "text": "crew"
+        },
+        {
+          "language": "en",
+          "text": "crew-length"
+        },
+        {
+          "language": "en",
+          "text": "mid-calf"
+        },
+        {
+          "language": "es",
+          "text": "media caña"
+        },
+        {
+          "language": "es",
+          "text": "caña media"
+        }
+      ],
+      "incompatible": [
+        "shaft-ankle"
+      ]
+    },
+    {
+      "id": "audience-adult",
+      "label": "成人",
+      "category": "property",
+      "dimension": "audience",
+      "required": false,
+      "phrases": [
+        {
+          "language": "zh",
+          "text": "成人款"
+        },
+        {
+          "language": "zh",
+          "text": "成人"
+        },
+        {
+          "language": "en",
+          "text": "adult"
+        },
+        {
+          "language": "en",
+          "text": "adults"
+        },
+        {
+          "language": "es",
+          "text": "adulto"
+        },
+        {
+          "language": "es",
+          "text": "adultos"
+        }
+      ],
+      "incompatible": [
+        "audience-kids"
+      ]
+    },
+    {
+      "id": "audience-kids",
+      "label": "儿童",
+      "category": "property",
+      "dimension": "audience",
+      "required": false,
+      "phrases": [
+        {
+          "language": "zh",
+          "text": "儿童款"
+        },
+        {
+          "language": "zh",
+          "text": "儿童"
+        },
+        {
+          "language": "en",
+          "text": "kids"
+        },
+        {
+          "language": "en",
+          "text": "children"
+        },
+        {
+          "language": "es",
+          "text": "niños"
+        },
+        {
+          "language": "es",
+          "text": "infantil"
+        }
+      ],
+      "incompatible": [
+        "audience-adult"
+      ]
     }
   ]
 }

@@ -1,0 +1,12 @@
+{
+  "productId": "sport-sock-variants",
+  "variants": [
+    { "id": "cotton-ankle", "name": "全棉短筒成人款" },
+    { "id": "wool-crew", "name": "羊毛中筒成人款" }
+  ],
+  "texts": {
+    "zh": "全棉短筒及羊毛中筒成人款",
+    "en": "Adult wool crew and cotton ankle socks",
+    "es": "Calcetines adultos de lana media caña y algodón tobillero"
+  }
+}

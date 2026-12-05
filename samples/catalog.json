@@ -45,5 +45,59 @@
         "value": 1200
       }
     ]
+  },
+  {
+    "id": "sport-sock-variants",
+    "title": "运动袜多规格组合",
+    "requiredConcepts": [],
+    "allowedConcepts": [
+      "sock",
+      "cotton",
+      "wool",
+      "shaft-ankle",
+      "shaft-crew",
+      "audience-adult",
+      "audience-kids",
+      "winter"
+    ],
+    "quantities": [],
+    "variants": {
+      "sharedConcepts": [
+        "audience-adult"
+      ],
+      "sharedQuantities": [],
+      "items": [
+        {
+          "id": "cotton-ankle",
+          "name": "全棉短筒成人款",
+          "concepts": [
+            "cotton",
+            "shaft-ankle"
+          ],
+          "quantities": [
+            {
+              "slot": "package-pieces",
+              "kind": "count",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "id": "wool-crew",
+          "name": "羊毛中筒成人款",
+          "concepts": [
+            "wool",
+            "shaft-crew"
+          ],
+          "quantities": [
+            {
+              "slot": "package-pieces",
+              "kind": "count",
+              "value": 6
+            }
+          ]
+        }
+      ]
+    }
   }
 ]

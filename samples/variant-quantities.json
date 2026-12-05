@@ -1,0 +1,12 @@
+{
+  "productId": "sport-sock-variants",
+  "variants": [
+    { "id": "cotton-ankle", "name": "全棉短筒成人款" },
+    { "id": "wool-crew", "name": "羊毛中筒成人款" }
+  ],
+  "texts": {
+    "zh": "全棉短筒2双及羊毛中筒3双成人款",
+    "en": "Adult cotton ankle 2 pairs and wool crew 3 pairs socks",
+    "es": "Adultos algodón tobillero 2 pares y lana media caña 3 pares"
+  }
+}

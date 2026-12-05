@@ -64,7 +64,12 @@ export interface ReviewSummary {
   ready: boolean;
 }
 
-export function summarize(revision: DraftRevision): ReviewSummary {
+export interface ReviewableRevision {
+  report: { findings: Finding[] };
+  decisions: Decision[];
+}
+
+export function summarize(revision: ReviewableRevision): ReviewSummary {
   const accepted: string[] = [];
   const resolutionRequired: string[] = [];
   for (const finding of revision.report.findings) {

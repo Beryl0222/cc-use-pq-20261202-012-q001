@@ -1,6 +1,7 @@
 import {
   type CaptionDocument, type AnalysisReport, type SegmentAnalysis,
   type Span, type Finding, type Quantity, type Publication,
+  type VariantCase, type Language, type Decision,
   contains, compareSpans, fail,
 } from './model.js';
 import { excerpt } from './text.js';
@@ -155,6 +156,75 @@ export function filterFindings(doc: CaptionDocument, filter: ReviewFilter) {
     && (!filter.unresolvedOnly || finding.decision === null));
 }
 
+function languageQuotes(
+  texts: Partial<Record<Language, string>>,
+  spansByLanguage?: Partial<Record<Language, Span[]>>,
+): Partial<Record<Language, string[]>> {
+  const result: Partial<Record<Language, string[]>> = {};
+  if (!spansByLanguage) {
+    return result;
+  }
+  for (const language of Object.keys(spansByLanguage) as Language[]) {
+    const text = texts[language];
+    const spans = spansByLanguage[language];
+    if (!text || !spans) {
+      continue;
+    }
+    result[language] = [...spans]
+      .sort(compareSpans)
+      .map(span => excerpt(text, span));
+  }
+  return result;
+}
+
+export interface VariantFindingView extends Finding {
+  languageQuotes: Partial<Record<Language, string[]>>;
+  decision: Decision | null;
+}
+
+export function variantReviewView(caseRecord: VariantCase): {
+  caseId: string;
+  productId: string;
+  version: number;
+  status: CaptionDocument['status'];
+  fingerprint: string;
+  glossaryVersion: string;
+  verified: boolean;
+  languages: Language[];
+  registered: VariantCase['revision']['report']['registered'];
+  sharedConcepts: string[];
+  views: VariantCase['revision']['report']['views'];
+  bindings: VariantCase['revision']['report']['bindings'];
+  variants: VariantCase['revision']['report']['variants'];
+  disputes: VariantCase['revision']['report']['disputes'];
+  findings: VariantFindingView[];
+  summary: ReturnType<typeof summarize>;
+} {
+  const { report } = caseRecord.revision;
+  return {
+    caseId: caseRecord.id,
+    productId: caseRecord.productId,
+    version: caseRecord.revision.version,
+    status: caseRecord.status,
+    fingerprint: report.fingerprint,
+    glossaryVersion: report.glossaryVersion,
+    verified: report.verified,
+    languages: report.languages,
+    registered: report.registered,
+    sharedConcepts: report.sharedConcepts,
+    views: report.views,
+    bindings: report.bindings,
+    variants: report.variants,
+    disputes: report.disputes,
+    findings: report.findings.map(finding => ({
+      ...finding,
+      languageQuotes: languageQuotes(caseRecord.revision.input.texts, finding.languageSpans),
+      decision: caseRecord.revision.decisions.find(d => d.findingId === finding.id) ?? null,
+    })),
+    summary: summarize(caseRecord.revision),
+  };
+}
+
 export interface ProductSummary {
   productId: string;
   documents: number;
@@ -165,10 +235,9 @@ export interface ProductSummary {
   unreviewedWarnings: number;
 }
 
-export function inventory(documents: CaptionDocument[]): ProductSummary[] {
+export function inventory(documents: CaptionDocument[], variantCases: VariantCase[] = []): ProductSummary[] {
   const result = new Map<string, ProductSummary>();
-  for (const doc of documents) {
-    const { productId } = doc.revision.caption;
+  const ensure = (productId: string): ProductSummary => {
     let total = result.get(productId);
     if (!total) {
       total = {
@@ -182,16 +251,24 @@ export function inventory(documents: CaptionDocument[]): ProductSummary[] {
       };
       result.set(productId, total);
     }
+    return total;
+  };
+  const countRevision = (
+    productId: string,
+    status: CaptionDocument['status'],
+    revision: CaptionDocument['revision'] | VariantCase['revision'],
+  ): void => {
+    const total = ensure(productId);
     total.documents++;
-    if (doc.status === 'editing') {
+    if (status === 'editing') {
       total.drafts++;
-    } else if (doc.status === 'review') {
+    } else if (status === 'review') {
       total.inReview++;
     } else {
       total.published++;
     }
-    const unresolved = new Set(summarize(doc.revision).resolutionRequired);
-    for (const finding of doc.revision.report.findings) {
+    const unresolved = new Set(summarize(revision).resolutionRequired);
+    for (const finding of revision.report.findings) {
       if (!unresolved.has(finding.id)) {
         continue;
       }
@@ -201,6 +278,12 @@ export function inventory(documents: CaptionDocument[]): ProductSummary[] {
         total.unreviewedWarnings++;
       }
     }
+  };
+  for (const doc of documents) {
+    countRevision(doc.revision.caption.productId, doc.status, doc.revision);
+  }
+  for (const caseRecord of variantCases) {
+    countRevision(caseRecord.productId, caseRecord.status, caseRecord.revision);
   }
   return [...result.values()].sort((a, b) => a.productId.localeCompare(b.productId));
 }
@@ -214,19 +297,44 @@ export interface ExportRow {
   publishedAt: string;
 }
 
-export function publicationIndex(documents: CaptionDocument[], productId?: string): ExportRow[] {
+export function publicationIndex(
+  documents: CaptionDocument[],
+  productId?: string,
+  variantCases: VariantCase[] = [],
+): ExportRow[] {
   const latest: Publication[] = documents.flatMap(doc => {
     const previous = doc.publications.at(-1);
     return previous && (!productId || previous.productId === productId) ? [previous] : [];
   });
-  return latest.map(publication => ({
+  const rows: ExportRow[] = latest.map(publication => ({
     productId: publication.productId,
     language: publication.language,
     documentId: publication.documentId,
     version: publication.version,
     text: publication.text,
     publishedAt: publication.publishedAt,
-  })).sort((a, b) => a.productId.localeCompare(b.productId)
+  }));
+  for (const caseRecord of variantCases) {
+    const publication = caseRecord.publications.at(-1);
+    if (!publication || (productId && publication.productId !== productId)) {
+      continue;
+    }
+    for (const language of publication.languages) {
+      const text = publication.texts[language];
+      if (!text) {
+        continue;
+      }
+      rows.push({
+        productId: publication.productId,
+        language,
+        documentId: publication.caseId,
+        version: publication.version,
+        text,
+        publishedAt: publication.publishedAt,
+      });
+    }
+  }
+  return rows.sort((a, b) => a.productId.localeCompare(b.productId)
     || a.language.localeCompare(b.language) || a.documentId.localeCompare(b.documentId));
 }
 
